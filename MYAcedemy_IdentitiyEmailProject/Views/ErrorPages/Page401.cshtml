@@ -1,0 +1,11 @@
+﻿@{
+    ViewData["Title"] = "401 · Oturum Gerekli";
+    Layout = "_AuthLayout";
+}
+
+<div class="err-code">401</div>
+<h1>Oturum açmanız gerekiyor</h1>
+<p class="sub">Bu sayfayı görüntülemek için giriş yapmalısınız. Oturumunuzun süresi dolmuş olabilir.</p>
+
+<a class="btn-primary-x" asp-controller="Login" asp-action="SignIn"><i class="bi bi-box-arrow-in-right"></i><span>Giriş Yap</span></a>
+<a class="btn-ghost" asp-controller="Register" asp-action="SignUp"><i class="bi bi-person-plus"></i> Hesap Oluştur</a>

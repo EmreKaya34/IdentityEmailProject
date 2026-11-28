@@ -1,0 +1,10 @@
+TOPLANTI NOTLARI - Haftalik Ekip Toplantisi
+-------------------------------------------
+Katilimcilar: Emre, Alperen, Ceren, Oguz, Aysegul
+
+- Identity e-posta dogrulama akisi tamamlandi.
+- Sifremi unuttum baglantisi 1 saat gecerli ve tek kullanimlik olacak.
+- Ekler wwwroot disinda saklanacak, yetki kontrolu ile indirilecek.
+- Dashboard grafikleri gercek verilerden hesaplanacak.
+
+Sonraki toplanti: Pazartesi 10.00

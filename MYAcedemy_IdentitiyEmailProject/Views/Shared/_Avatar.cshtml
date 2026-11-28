@@ -1,0 +1,16 @@
+@model AvatarModel
+@* Profil fotoğrafı varsa fotoğraf, yoksa baş harfler gösterilir *@
+@{
+    var hasImage = !string.IsNullOrEmpty(Model.ImageUrl);
+    var colorClass = !hasImage && !Model.Size.Contains("av-") ? MailHelper.AvatarColor(Model.Key ?? Model.Name) : "";
+}
+<span class="avatar @Model.Size @colorClass" title="@Model.Name">
+    @if (hasImage)
+    {
+        <img src="@Model.ImageUrl" alt="@Model.Name">
+    }
+    else
+    {
+        @MailHelper.Initials(Model.Name)
+    }
+</span>

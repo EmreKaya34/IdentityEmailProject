@@ -1,0 +1,12 @@
+MAILORA - SPRINT 15 PROJE PLANI
+================================
+
+Hedef: Mailora e-posta yonetim sisteminin 08 numarali isteğe bagli maddelerini tamamlamak.
+
+1. Dosya ekleri (yukleme / indirme)        - Ceren   - 2 gun
+2. Coklu alici, CC ve BCC                    - Emre    - 2 gun
+3. Mesaj arsivleme                           - Alperen - 1 gun
+4. Yeni mesaj bildirimleri                   - Oguz    - 1 gun
+5. Test ve dokumantasyon                     - Aysegul - 2 gun
+
+Teslim tarihi: Sprint sonu (cuma)

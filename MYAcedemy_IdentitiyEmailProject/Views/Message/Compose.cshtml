@@ -1,0 +1,482 @@
+@model ComposeViewModel
+@{
+    Layout = "_MailLayout";
+    var user = (AppUser)ViewBag.User;
+    var contacts = ViewBag.Contacts as List<string> ?? new();
+    var fullName = MailHelper.FullName(user);
+
+    var (heading, description) = Model.Mode switch
+    {
+        "draft" => ("Taslağı Düzenle", "Kaydettiğiniz taslağı tamamlayıp gönderebilirsiniz."),
+        "reply" => ("Yanıtla", "Mesaja yanıtınızı yazın."),
+        "replyAll" => ("Tümünü Yanıtla", "Yanıtınız mesajdaki tüm alıcılara gider."),
+        "forward" => ("Mesajı İlet", "Mesajı iletmek istediğiniz adresleri girin. Ekler de iletilir."),
+        _ => ("Yeni Mesaj", "Yeni bir e-posta oluşturun ve gönderin.")
+    };
+
+    string? Err(string key) => ViewData.ModelState[key]?.Errors.FirstOrDefault()?.ErrorMessage;
+    string ErrClass(string key) => Err(key) != null ? "has-error" : "";
+    var generalErrors = ViewData.ModelState[string.Empty]?.Errors.Select(e => e.ErrorMessage).ToList() ?? new();
+    var showCc = !string.IsNullOrEmpty(Model.CcEmails) || Err(nameof(Model.CcEmails)) != null;
+    var showBcc = !string.IsNullOrEmpty(Model.BccEmails) || Err(nameof(Model.BccEmails)) != null;
+    var keepIds = Model.KeepAttachmentIds ?? new List<int>();
+}
+
+<section class="compose" id="compose">
+
+    <div class="cmp-head">
+        <div>
+            <h1>@heading</h1>
+            <p>@description</p>
+        </div>
+        <div class="cmp-status" data-state="@(Model.DraftId.HasValue ? "saved" : "empty")">
+            <span class="sdot"></span>
+            <span class="stext">@(Model.DraftId.HasValue ? "Kayıtlı taslak" : "Yeni mesaj")</span>
+        </div>
+    </div>
+
+    @if (generalErrors.Any())
+    {
+        <div class="alert-x error"><i class="bi bi-exclamation-circle-fill"></i><div>@foreach (var e in generalErrors) { <div>@e</div> }</div></div>
+    }
+
+    <form class="cmp-card" id="cmpForm" asp-controller="Message" asp-action="Compose" method="post" enctype="multipart/form-data" novalidate autocomplete="off">
+        <input type="hidden" asp-for="DraftId">
+        <input type="hidden" asp-for="Mode">
+
+        <!-- Alıcılar, kategori ve konu -->
+        <div class="cmp-fields">
+            <div class="cmp-row">
+                <span class="cmp-label">Kimden</span>
+                <div class="cmp-from">
+                    <partial name="_Avatar" model='new AvatarModel(fullName, user.Email, user.ImageUrl, "xs av-user")' />
+                    <b>@fullName</b><span>&lt;@user.Email&gt;</span>
+                </div>
+            </div>
+
+            <!-- Kime / CC / BCC: adresler çip olarak gösterilir, gizli alanda virgülle tutulur -->
+            <div class="cmp-row rf @ErrClass(nameof(Model.ToEmails))" data-rf="to">
+                <label class="cmp-label" for="rf-to">Kime</label>
+                <div class="rf-box">
+                    <input id="rf-to" class="rf-input" type="text" list="contactList" placeholder="E-posta adresi yazıp Enter'a basın" spellcheck="false" autocapitalize="none">
+                </div>
+                <div class="rf-toggles">
+                    <button type="button" data-show="cc" class="@(showCc ? "used" : "")" title="Bilgi alıcısı ekle">CC</button>
+                    <button type="button" data-show="bcc" class="@(showBcc ? "used" : "")" title="Gizli alıcı ekle">BCC</button>
+                </div>
+                <input type="hidden" asp-for="ToEmails" data-rf-value="to">
+                @if (Err(nameof(Model.ToEmails)) is string toErr) { <span class="field-error">@toErr</span> }
+            </div>
+            <div class="cmp-row rf @ErrClass(nameof(Model.CcEmails))" data-rf="cc" hidden="@(!showCc)">
+                <label class="cmp-label" for="rf-cc">CC</label>
+                <div class="rf-box">
+                    <input id="rf-cc" class="rf-input" type="text" list="contactList" spellcheck="false" autocapitalize="none">
+                </div>
+                <button type="button" class="tool-btn rf-close" data-hide="cc" title="CC alanını kaldır"><i class="bi bi-x-lg"></i></button>
+                <input type="hidden" asp-for="CcEmails" data-rf-value="cc">
+                @if (Err(nameof(Model.CcEmails)) is string ccErr) { <span class="field-error">@ccErr</span> }
+            </div>
+            <div class="cmp-row rf @ErrClass(nameof(Model.BccEmails))" data-rf="bcc" hidden="@(!showBcc)">
+                <label class="cmp-label" for="rf-bcc">BCC</label>
+                <div class="rf-box">
+                    <input id="rf-bcc" class="rf-input" type="text" list="contactList" spellcheck="false" autocapitalize="none">
+                </div>
+                <button type="button" class="tool-btn rf-close" data-hide="bcc" title="BCC alanını kaldır"><i class="bi bi-x-lg"></i></button>
+                <input type="hidden" asp-for="BccEmails" data-rf-value="bcc">
+                @if (Err(nameof(Model.BccEmails)) is string bccErr) { <span class="field-error">@bccErr</span> }
+            </div>
+            <datalist id="contactList">
+                @foreach (var c in contacts)
+                {
+                    <option value="@c"></option>
+                }
+            </datalist>
+
+            <div class="cmp-row @ErrClass(nameof(Model.CategoryId))">
+                <label class="cmp-label" asp-for="CategoryId">Kategori</label>
+                <select asp-for="CategoryId" asp-items="(SelectList)ViewBag.Categories" class="cmp-select">
+                    <option value="">Kategori seçin…</option>
+                </select>
+                <span asp-validation-for="CategoryId" class="field-error"></span>
+            </div>
+
+            <div class="cmp-row @ErrClass(nameof(Model.Subject))" id="rowSubject">
+                <label class="cmp-label" asp-for="Subject">Konu</label>
+                <input asp-for="Subject" class="cmp-subject" type="text" placeholder="Mesajınızın konusunu yazın..." maxlength="200">
+                <span asp-validation-for="Subject" class="field-error"></span>
+            </div>
+        </div>
+
+        <!-- Zengin metin araç çubuğu -->
+        <div class="cmp-toolbar" id="cmpToolbar" role="toolbar" aria-label="Biçimlendirme">
+            <div class="tb-wrap">
+                <button type="button" class="tb-btn tb-select" data-pop="block" title="Başlık biçimi"><span>Biçim</span><i class="bi bi-chevron-down"></i></button>
+                <div class="tb-pop tb-menu" data-pop-for="block">
+                    <button type="button" data-block="p">Paragraf</button>
+                    <button type="button" data-block="h2"><span class="bh2">Başlık</span></button>
+                    <button type="button" data-block="h3"><span class="bh3">Alt başlık</span></button>
+                    <button type="button" data-block="blockquote"><span class="bq">Alıntı</span></button>
+                </div>
+            </div>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn" data-cmd="bold" title="Kalın (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
+            <button type="button" class="tb-btn" data-cmd="italic" title="İtalik (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
+            <button type="button" class="tb-btn" data-cmd="underline" title="Altı çizili (Ctrl+U)"><i class="bi bi-type-underline"></i></button>
+            <button type="button" class="tb-btn" data-cmd="strikeThrough" title="Üstü çizili"><i class="bi bi-type-strikethrough"></i></button>
+            <div class="tb-wrap">
+                <button type="button" class="tb-btn" data-pop="color" title="Metin rengi"><i class="bi bi-fonts"></i><span class="cbar" id="tbColorBar"></span></button>
+                <div class="tb-pop" data-pop-for="color">
+                    <div class="tb-colors">
+                        @foreach (var c in new[] { "#303348", "#85899B", "#8B7FD6", "#5A4FB0", "#4A7CC2", "#3E9A77", "#B88A12", "#C8774A", "#C2476B", "#E07597" })
+                        {
+                            <button type="button" class="sw" data-color="@c" style="background:@c" title="@c"></button>
+                        }
+                    </div>
+                    <button type="button" class="tb-reset" data-color="#45485E"><i class="bi bi-arrow-counterclockwise"></i> Varsayılan renk</button>
+                </div>
+            </div>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn" data-cmd="insertUnorderedList" title="Madde işaretli liste"><i class="bi bi-list-ul"></i></button>
+            <button type="button" class="tb-btn" data-cmd="insertOrderedList" title="Numaralı liste"><i class="bi bi-list-ol"></i></button>
+            <div class="tb-wrap">
+                <button type="button" class="tb-btn" data-pop="link" title="Bağlantı ekle"><i class="bi bi-link-45deg"></i></button>
+                <div class="tb-pop tb-link" data-pop-for="link">
+                    <div class="ttl">Bağlantı ekle</div>
+                    <div class="r">
+                        <input type="text" id="tbLinkInput" placeholder="https://ornek.com" spellcheck="false">
+                        <button type="button" class="btn-mini" data-link="add">Ekle</button>
+                    </div>
+                    <button type="button" class="unl" data-link="remove"><i class="bi bi-link-45deg"></i> Bağlantıyı kaldır</button>
+                </div>
+            </div>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn" data-cmd="justifyLeft" title="Sola hizala"><i class="bi bi-text-left"></i></button>
+            <button type="button" class="tb-btn" data-cmd="justifyCenter" title="Ortala"><i class="bi bi-text-center"></i></button>
+            <button type="button" class="tb-btn" data-cmd="justifyRight" title="Sağa hizala"><i class="bi bi-text-right"></i></button>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn" data-cmd="removeFormat" title="Biçimlendirmeyi temizle"><i class="bi bi-eraser"></i></button>
+            <div class="tb-end">
+                <button type="button" class="tb-btn" data-cmd="undo" title="Geri al (Ctrl+Z)"><i class="bi bi-arrow-counterclockwise"></i></button>
+                <button type="button" class="tb-btn" data-cmd="redo" title="Yinele (Ctrl+Y)"><i class="bi bi-arrow-clockwise"></i></button>
+            </div>
+        </div>
+
+        <!-- Editör: içerik gizli MessageDetail alanına yazılır, sunucuda temizlenir -->
+        <div class="cmp-editor-wrap @ErrClass(nameof(Model.MessageDetail))" id="rowBody">
+            <div class="cmp-editor" id="cmpEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mesaj içeriği"
+                 data-placeholder="Merhaba, mesajınızı buraya yazmaya başlayın…">@Html.Raw(ContentSanitizer.Sanitize(Model.MessageDetail))</div>
+            <input type="hidden" asp-for="MessageDetail" id="cmpContent">
+            <div class="cmp-counter" id="cmpCounter">0 kelime · 0 karakter</div>
+            <span asp-validation-for="MessageDetail" class="field-error"></span>
+        </div>
+
+        <!-- Dosya ekleri -->
+        <div class="cmp-attach">
+            <div class="cmp-drop" id="cmpDrop">
+                <div class="dz-ic"><i class="bi bi-cloud-arrow-up"></i></div>
+                <div class="dz-text">
+                    <b>Dosyaları buraya sürükleyip bırakın</b>
+                    <span>PDF, Word, Excel, görsel ve diğer dosyalar · Dosya başına 10 MB, toplam en fazla 25 MB · En fazla @AttachmentService.MaxFileCount dosya</span>
+                </div>
+                <label class="btn-soft dz-btn" for="cmpFile"><i class="bi bi-paperclip"></i> Dosya Seç</label>
+                <input type="file" id="cmpFile" name="Files" multiple hidden>
+            </div>
+            @if (Err(nameof(Model.Files)) is string fileErr)
+            {
+                <div class="alert-x error" style="margin:12px 0 0"><i class="bi bi-exclamation-circle-fill"></i><span>@fileErr</span></div>
+            }
+            <div class="cmp-files-head" id="cmpFilesHead"></div>
+            <div class="cmp-files" id="cmpFiles">
+                @foreach (var a in Model.ExistingAttachments.Where(a => keepIds.Contains(a.MessageAttachmentId)))
+                {
+                    var (icon, color) = AttachmentService.IconOf(a.FileName);
+                    <div class="cf-item" data-existing data-size="@a.Size">
+                        <div class="cf-thumb @color"><i class="bi @icon"></i></div>
+                        <div class="cf-info">
+                            <div class="cf-name" title="@a.FileName">@a.FileName</div>
+                            <div class="cf-meta">@AttachmentService.FormatSize(a.Size) · @(Model.Mode == "forward" ? "İletilen ek" : "Kayıtlı ek")</div>
+                        </div>
+                        <input type="hidden" name="KeepAttachmentIds" value="@a.MessageAttachmentId">
+                        <button type="button" class="tool-btn cf-remove" data-remove-existing title="Kaldır" aria-label="@a.FileName dosyasını kaldır"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Alt işlem çubuğu -->
+        <div class="cmp-actions">
+            <button type="submit" name="command" value="send" class="btn-send" id="cmpSend"><span class="lbl"><i class="bi bi-send-fill"></i> Mesajı Gönder</span></button>
+            <button type="submit" name="command" value="draft" class="btn-soft" id="cmpDraft"><i class="bi bi-floppy"></i> Taslak Kaydet</button>
+            <a class="btn-soft danger" asp-action="Inbox"><i class="bi bi-x-circle"></i> Vazgeç</a>
+            <label class="cmp-check" title="Alıcılar Mailora'ya kayıtlı olsa bile gerçek e-posta olarak da gönderilir. Kayıtlı olmayan adreslere her zaman e-posta gönderilir.">
+                <input asp-for="SendAsEmail" type="checkbox" class="m-check"> E-posta olarak da gönder
+            </label>
+            <span class="cmp-hint"><span class="kbd-s">Ctrl</span> + <span class="kbd-s">Enter</span> ile gönder · <span class="kbd-s">Ctrl</span> + <span class="kbd-s">S</span> ile taslak</span>
+        </div>
+    </form>
+</section>
+
+@section Scripts {
+    <script>
+        /* ======================================================================
+           YENİ MESAJ — form normal POST (multipart) ile Message/Compose'a gönderilir.
+           Editör içeriği gizli MessageDetail alanına, alıcı çipleri gizli
+           ToEmails / CcEmails / BccEmails alanlarına yazılır.
+           ====================================================================== */
+        (() => {
+            const { $, $$, showToast } = window.Mailora;
+            const form = $('#cmpForm'), editor = $('#cmpEditor'), content = $('#cmpContent');
+            const EMAIL_RE = /^[^\s@@<>()[\],;:"]+@@[^\s@@<>()[\],;:"]+\.[a-z]{2,}$/i;
+            const MAX_FILE = @AttachmentService.MaxFileSize, MAX_TOTAL = @AttachmentService.MaxTotalSize, MAX_COUNT = @AttachmentService.MaxFileCount;
+            const BLOCKED = ['.exe', '.bat', '.cmd', '.com', '.msi', '.dll', '.scr', '.ps1', '.vbs', '.js', '.jse', '.wsf', '.hta', '.cpl', '.jar', '.sh'];
+            let savedRange = null;
+
+            /* ---------------- Alıcı çipleri ---------------- */
+            const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const fields = {};
+
+            function bindRecipients(key) {
+                const row = $(`[data-rf="${key}"]`), box = $('.rf-box', row), input = $('.rf-input', row), hidden = $(`[data-rf-value="${key}"]`);
+                let list = (hidden.value || '').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+
+                function render() {
+                    $$('.rf-chip', box).forEach(c => c.remove());
+                    list.forEach((email, i) => {
+                        const ok = EMAIL_RE.test(email);
+                        const chip = document.createElement('span');
+                        chip.className = 'rf-chip' + (ok ? '' : ' invalid');
+                        chip.title = ok ? email : 'Geçersiz adres — düzenlemek için tıklayın';
+                        chip.innerHTML = (ok ? '' : '<i class="bi bi-exclamation-triangle-fill"></i>') +
+                            `<span class="t">${escapeHtml(email)}</span><button type="button" class="x" aria-label="Kaldır"><i class="bi bi-x"></i></button>`;
+                        chip.addEventListener('click', e => {
+                            e.stopPropagation();
+                            list.splice(i, 1);
+                            if (!e.target.closest('.x')) input.value = email;   // geçersiz adresi düzenlemek için geri al
+                            render(); input.focus();
+                        });
+                        box.insertBefore(chip, input);
+                    });
+                    hidden.value = list.join(', ');
+                    if (key === 'to') input.placeholder = list.length ? '' : "E-posta adresi yazıp Enter'a basın";
+                }
+
+                function commit() {
+                    const parts = input.value.split(/[,;\s]+/).map(s => s.trim().replace(/^<|>$/g, '')).filter(Boolean);
+                    parts.forEach(p => { if (!list.some(x => x.toLowerCase() === p.toLowerCase())) list.push(p); });
+                    input.value = '';
+                    if (parts.length) { render(); row.classList.remove('has-error'); }
+                }
+
+                input.addEventListener('keydown', e => {
+                    if (['Enter', ',', ';', 'Tab'].includes(e.key) && input.value.trim()) { e.preventDefault(); commit(); }
+                    else if (e.key === 'Enter') e.preventDefault();
+                    if (e.key === 'Backspace' && !input.value && list.length) { list.pop(); render(); }
+                });
+                input.addEventListener('change', commit);   // datalist'ten seçim
+                input.addEventListener('blur', commit);
+                input.addEventListener('paste', e => {
+                    const t = (e.clipboardData || window.clipboardData).getData('text');
+                    if (/[,;\s]/.test(t.trim())) { e.preventDefault(); input.value = t; commit(); }
+                });
+                box.addEventListener('click', () => input.focus());
+
+                fields[key] = { commit, clear() { list = []; render(); } };
+                render();
+            }
+            ['to', 'cc', 'bcc'].forEach(bindRecipients);
+
+            $$('[data-show]').forEach(b => b.addEventListener('click', () => {
+                $(`[data-rf="${b.dataset.show}"]`).hidden = false;
+                b.classList.add('used');
+                $(`#rf-${b.dataset.show}`).focus();
+            }));
+            $$('[data-hide]').forEach(b => b.addEventListener('click', () => {
+                const key = b.dataset.hide;
+                $(`[data-rf="${key}"]`).hidden = true;
+                fields[key].clear();
+                $(`[data-show="${key}"]`).classList.remove('used');
+            }));
+
+            /* ---------------- Dosya ekleri ---------------- */
+            const fileInput = $('#cmpFile'), drop = $('#cmpDrop'), filesEl = $('#cmpFiles');
+            let picked = new DataTransfer();   // seçilen tüm yeni dosyalar burada birikir
+            const fmtSize = b => b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
+            const existingSize = () => $$('[data-existing]', filesEl).reduce((s, el) => s + (+el.dataset.size || 0), 0);
+            const existingCount = () => $$('[data-existing]', filesEl).length;
+
+            function iconOf(name) {
+                const ext = (name.split('.').pop() || '').toLowerCase();
+                if (ext === 'pdf') return ['bi-file-earmark-pdf-fill', 'av-rose'];
+                if (['doc', 'docx', 'odt', 'rtf'].includes(ext)) return ['bi-file-earmark-word-fill', 'av-blue'];
+                if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return ['bi-file-earmark-excel-fill', 'av-mint'];
+                if (['ppt', 'pptx', 'odp'].includes(ext)) return ['bi-file-earmark-ppt-fill', 'av-peach'];
+                if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext)) return ['bi-file-earmark-image-fill', 'av-lav'];
+                if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return ['bi-file-earmark-zip-fill', 'av-sun'];
+                return ['bi-file-earmark-fill', 'av-lav'];
+            }
+
+            function renderFiles() {
+                $$('[data-new]', filesEl).forEach(el => el.remove());
+                [...picked.files].forEach((f, i) => {
+                    const [ic, col] = iconOf(f.name);
+                    const el = document.createElement('div');
+                    el.className = 'cf-item new';
+                    el.dataset.new = '';
+                    el.innerHTML = `<div class="cf-thumb ${col}"><i class="bi ${ic}"></i></div>
+                        <div class="cf-info"><div class="cf-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div><div class="cf-meta">${fmtSize(f.size)} · Yeni ek</div></div>
+                        <button type="button" class="tool-btn cf-remove" title="Kaldır"><i class="bi bi-x-lg"></i></button>`;
+                    $('.cf-remove', el).addEventListener('click', () => {
+                        const next = new DataTransfer();
+                        [...picked.files].forEach((x, j) => { if (j !== i) next.items.add(x); });
+                        picked = next; fileInput.files = picked.files; renderFiles();
+                    });
+                    filesEl.appendChild(el);
+                });
+                const count = existingCount() + picked.files.length;
+                const total = existingSize() + [...picked.files].reduce((s, f) => s + f.size, 0);
+                $('#cmpFilesHead').innerHTML = count ? `<span><i class="bi bi-paperclip"></i> Ekler (${count})</span>
+                    <span class="fsz">${fmtSize(total)} / 25 MB</span>
+                    <span class="fbar"><span style="width:${Math.min(100, total / MAX_TOTAL * 100).toFixed(1)}%"></span></span>` : '';
+            }
+
+            function addFiles(list) {
+                let total = existingSize() + [...picked.files].reduce((s, f) => s + f.size, 0);
+                let count = existingCount() + picked.files.length;
+                for (const f of list) {
+                    const ext = '.' + (f.name.split('.').pop() || '').toLowerCase();
+                    if (BLOCKED.includes(ext)) { showToast(`${f.name} güvenlik nedeniyle eklenemez.`, 'bi-exclamation-circle'); continue; }
+                    if (f.size > MAX_FILE) { showToast(`${f.name} 10 MB sınırını aşıyor.`, 'bi-exclamation-circle'); continue; }
+                    if (total + f.size > MAX_TOTAL) { showToast('Eklerin toplam boyutu 25 MB\'ı aşamaz.', 'bi-exclamation-circle'); continue; }
+                    if (count + 1 > MAX_COUNT) { showToast(`En fazla ${MAX_COUNT} dosya ekleyebilirsiniz.`, 'bi-exclamation-circle'); break; }
+                    if ([...picked.files].some(x => x.name === f.name && x.size === f.size)) continue;
+                    picked.items.add(f); total += f.size; count++;
+                }
+                fileInput.files = picked.files;
+                renderFiles();
+            }
+
+            fileInput.addEventListener('change', () => {
+                const chosen = [...fileInput.files];
+                fileInput.files = picked.files;   // seçim, birikmiş listeyi silmesin
+                addFiles(chosen);
+            });
+            drop.addEventListener('click', e => { if (!e.target.closest('label')) fileInput.click(); });
+            ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+            ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+            drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
+            filesEl.addEventListener('click', e => {
+                const btn = e.target.closest('[data-remove-existing]');
+                if (btn) { btn.closest('.cf-item').remove(); renderFiles(); }
+            });
+            renderFiles();
+
+            /* ---------------- Zengin metin editörü ---------------- */
+            try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, true); } catch (e) { }
+
+            function sync() {
+                if (['<br>', '<p><br></p>', '<div><br></div>'].includes(editor.innerHTML.trim())) editor.innerHTML = '';
+                content.value = editor.innerHTML;
+                const text = editor.innerText.replace(/ /g, ' ').trim();
+                const words = text ? text.split(/\s+/).length : 0;
+                $('#cmpCounter').textContent = `${words.toLocaleString('tr-TR')} kelime · ${text.length.toLocaleString('tr-TR')} karakter`;
+            }
+            function saveSelection() {
+                const sel = window.getSelection();
+                if (sel.rangeCount && editor.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
+            }
+            function restoreSelection() {
+                if (savedRange && editor.contains(savedRange.startContainer)) {
+                    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(savedRange);
+                }
+            }
+            function exec(cmd, value = null) {
+                editor.focus();
+                restoreSelection();
+                document.execCommand(cmd, false, value);
+                if (cmd === 'removeFormat') { document.execCommand('unlink'); document.execCommand('formatBlock', false, '<p>'); }
+                saveSelection();
+                sync();
+            }
+            function closePops() {
+                $$('.tb-pop.show').forEach(p => p.classList.remove('show'));
+                $$('.tb-btn.open').forEach(b => b.classList.remove('open'));
+            }
+            function insertLink() {
+                const input = $('#tbLinkInput');
+                const raw = input.value.trim();
+                if (!raw) { input.focus(); return; }
+                const url = /^(https?:|mailto:)/i.test(raw) ? raw : (raw.includes('@@') ? 'mailto:' : 'https://') + raw;
+                editor.focus(); restoreSelection();
+                const sel = window.getSelection();
+                if (!sel.rangeCount || sel.isCollapsed) {
+                    const a = document.createElement('a');
+                    a.href = url; a.textContent = raw;
+                    document.execCommand('insertHTML', false, a.outerHTML + '&nbsp;');
+                } else {
+                    document.execCommand('createLink', false, url);
+                }
+                input.value = '';
+                closePops(); saveSelection(); sync();
+            }
+
+            const tb = $('#cmpToolbar');
+            tb.addEventListener('mousedown', e => { if (e.target.closest('button') && !e.target.closest('.tb-link .r')) e.preventDefault(); });
+            tb.addEventListener('click', e => {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                if (btn.dataset.cmd) { closePops(); exec(btn.dataset.cmd); }
+                else if (btn.dataset.pop) {
+                    const pop = $(`[data-pop-for="${btn.dataset.pop}"]`);
+                    const open = !pop.classList.contains('show');
+                    closePops();
+                    if (open) { pop.classList.add('show'); btn.classList.add('open'); if (btn.dataset.pop === 'link') setTimeout(() => $('#tbLinkInput').focus(), 30); }
+                }
+                else if (btn.dataset.block) { exec('formatBlock', `<${btn.dataset.block}>`); closePops(); }
+                else if (btn.dataset.color) { exec('foreColor', btn.dataset.color); $('#tbColorBar').style.background = btn.dataset.color; closePops(); }
+                else if (btn.dataset.link === 'add') insertLink();
+                else if (btn.dataset.link === 'remove') { exec('unlink'); closePops(); }
+            });
+            $('#tbLinkInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); insertLink(); } });
+            document.addEventListener('mousedown', e => { if (!e.target.closest('.tb-wrap')) closePops(); });
+            document.addEventListener('selectionchange', saveSelection);
+
+            editor.addEventListener('input', () => { sync(); $('#rowBody').classList.remove('has-error'); });
+            editor.addEventListener('paste', e => {
+                // Dışarıdan yapıştırılan biçimler temizlenir (düz metin)
+                e.preventDefault();
+                const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+                document.execCommand('insertText', false, text);
+            });
+            $$('.cmp-row select, #Subject').forEach(el => el.addEventListener('input', () => el.closest('.cmp-row').classList.remove('has-error')));
+
+            /* ---------------- Gönderim ---------------- */
+            let submitting = false;
+            form.addEventListener('submit', e => {
+                if (submitting) { e.preventDefault(); return; }
+                Object.values(fields).forEach(f => f.commit());   // yazılı kalan adresleri de ekle
+                sync();
+                submitting = true;
+                const btn = e.submitter;
+                if (btn && btn.value === 'send') $('.lbl', btn).innerHTML = '<span class="spin"></span> Gönderiliyor…';
+                setTimeout(() => { $$('#cmpSend, #cmpDraft').forEach(b => b.disabled = true); }, 0);
+            });
+
+            /* Kısayollar: Ctrl+Enter gönder, Ctrl+S taslak */
+            $('#compose').addEventListener('keydown', e => {
+                const mod = e.ctrlKey || e.metaKey;
+                if (mod && e.key === 'Enter') { e.preventDefault(); form.requestSubmit($('#cmpSend')); }
+                if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); form.requestSubmit($('#cmpDraft')); }
+                if (e.key === 'Escape') closePops();
+            });
+
+            /* Başlangıç: imleç uygun alana */
+            sync();
+            if (window.innerWidth >= 768) {
+                const subject = $('#Subject');
+                if (!$('[data-rf-value="to"]').value) $('#rf-to').focus();
+                else if (!subject.value) subject.focus();
+                else { editor.focus(); const r = document.createRange(); r.selectNodeContents(editor); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+            }
+        })();
+    </script>
+}

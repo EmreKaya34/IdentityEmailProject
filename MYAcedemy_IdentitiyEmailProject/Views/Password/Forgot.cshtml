@@ -1,0 +1,28 @@
+@model ForgotPasswordViewModel
+@{
+    ViewData["Title"] = "Şifremi Unuttum";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-ic warn"><i class="bi bi-key"></i></div>
+<h1>Şifrenizi mi unuttunuz?</h1>
+<p class="sub">Hesabınıza kayıtlı e-posta adresini girin; şifrenizi yenilemeniz için tek kullanımlık bir bağlantı gönderelim.</p>
+
+<form class="auth-form" asp-controller="Password" asp-action="Forgot" method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert-x error"></div>
+
+    <div class="field">
+        <label asp-for="Email">E-posta Adresi</label>
+        <div class="input-wrap">
+            <i class="bi bi-envelope lead"></i>
+            <input asp-for="Email" type="email" class="a-input" placeholder="ad.soyad@ornek.com" autocomplete="email" autofocus>
+        </div>
+        <span asp-validation-for="Email" class="field-error"></span>
+    </div>
+
+    <button type="submit" class="btn-primary-x"><i class="bi bi-send"></i><span>Yenileme Bağlantısı Gönder</span></button>
+</form>
+
+<div class="card-foot">
+    <a asp-controller="Login" asp-action="SignIn"><i class="bi bi-arrow-left"></i> Giriş sayfasına dön</a>
+</div>

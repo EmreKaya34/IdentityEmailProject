@@ -1,0 +1,14 @@
+@{
+    ViewData["Title"] = "Geçersiz Bağlantı";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-ic danger"><i class="bi bi-link-45deg"></i></div>
+<h1>Bağlantı geçersiz</h1>
+<p class="sub">
+    Bu şifre yenileme bağlantısının süresi dolmuş, daha önce kullanılmış veya bağlantı hatalı olabilir.
+    Güvenliğiniz için her bağlantı yalnızca <b>bir kez</b> ve <b>1 saat</b> içinde kullanılabilir.
+</p>
+
+<a class="btn-primary-x" asp-controller="Password" asp-action="Forgot"><i class="bi bi-arrow-repeat"></i><span>Yeni Bağlantı İste</span></a>
+<a class="btn-ghost" asp-controller="Login" asp-action="SignIn"><i class="bi bi-box-arrow-in-right"></i> Giriş Yap</a>

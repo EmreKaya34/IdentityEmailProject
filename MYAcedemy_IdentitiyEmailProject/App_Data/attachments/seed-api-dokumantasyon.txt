@@ -1,0 +1,8 @@
+MAILORA API DOKUMANTASYONU (ozet)
+=================================
+GET  /Message/Inbox           Gelen kutusu (q, category, sort, filter, page)
+GET  /Message/Detail/{id}      Mesaj detayi
+POST /Message/Compose          Yeni mesaj / taslak (command=send|draft)
+POST /Message/ToggleStar       Yildizla / yildizi kaldir (JSON)
+POST /Message/Bulk             Toplu islem (read, unread, archive, trash, restore, delete)
+GET  /Message/Attachment/{id}  Ek indirme (yetki kontrollu)

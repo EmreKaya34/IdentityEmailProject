@@ -1,0 +1,46 @@
+@{
+    var title = ViewData["Title"] as string ?? "Mailora";
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>@title · Mailora</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="~/css/mailora-auth.css" rel="stylesheet" asp-append-version="true">
+</head>
+<body>
+    <div class="auth-bg" aria-hidden="true"><span class="g1"></span><span class="g2"></span><span class="g3"></span></div>
+
+    <main class="page">
+        <a class="brand" href="@Url.Action("Index", "Home")" aria-label="Mailora ana sayfa">
+            <span class="brand-logo"><i class="bi bi-envelope-paper-heart-fill"></i></span>
+            <span class="brand-name">Mail<span>ora</span></span>
+        </a>
+
+        <section class="card-x">
+            @RenderBody()
+        </section>
+
+        <div class="page-foot">© 2026 Mailora · <i class="bi bi-lock-fill"></i> Bağlantınız SSL ile korunur</div>
+    </main>
+
+    <script>
+        // Şifre göster / gizle butonları
+        document.querySelectorAll('[data-eye]').forEach(btn => btn.addEventListener('click', () => {
+            const input = document.getElementById(btn.dataset.eye);
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+            btn.title = show ? 'Şifreyi gizle' : 'Şifreyi göster';
+        }));
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

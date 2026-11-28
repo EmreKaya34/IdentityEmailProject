@@ -1,0 +1,41 @@
+@model ResetPasswordViewModel
+@{
+    ViewData["Title"] = "Yeni Şifre";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-ic"><i class="bi bi-shield-lock"></i></div>
+<h1>Yeni şifrenizi belirleyin</h1>
+<p class="sub">Güçlü bir şifre seçin: en az 6 karakter, büyük ve küçük harf, rakam ve özel karakter.</p>
+
+<form class="auth-form" asp-controller="Password" asp-action="Reset" method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert-x error"></div>
+    <input type="hidden" asp-for="UserId">
+    <input type="hidden" asp-for="Token">
+
+    <div class="field">
+        <label asp-for="Password">Yeni Şifre</label>
+        <div class="input-wrap">
+            <i class="bi bi-lock lead"></i>
+            <input asp-for="Password" id="newPassword" type="password" class="a-input has-eye" placeholder="Yeni şifreniz" autocomplete="new-password" autofocus>
+            <button type="button" class="eye-btn" data-eye="newPassword" title="Şifreyi göster"><i class="bi bi-eye"></i></button>
+        </div>
+        <span asp-validation-for="Password" class="field-error"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="PasswordConfirm">Yeni Şifre (Tekrar)</label>
+        <div class="input-wrap">
+            <i class="bi bi-lock lead"></i>
+            <input asp-for="PasswordConfirm" id="newPassword2" type="password" class="a-input has-eye" placeholder="Yeni şifrenizi tekrar girin" autocomplete="new-password">
+            <button type="button" class="eye-btn" data-eye="newPassword2" title="Şifreyi göster"><i class="bi bi-eye"></i></button>
+        </div>
+        <span asp-validation-for="PasswordConfirm" class="field-error"></span>
+    </div>
+
+    <button type="submit" class="btn-primary-x"><i class="bi bi-shield-check"></i><span>Şifremi Güncelle</span></button>
+</form>
+
+<div class="card-foot">
+    <a asp-controller="Login" asp-action="SignIn"><i class="bi bi-arrow-left"></i> Giriş sayfasına dön</a>
+</div>

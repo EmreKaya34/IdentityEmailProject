@@ -1,0 +1,61 @@
+## Visual Studio / .NET derleme çıktıları
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ll]og/
+[Ll]ogs/
+.vs/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+*.cache
+*.dbmdl
+*.pidb
+*.svclog
+*.tmp
+*.log
+_ReSharper*/
+*.DotSettings.user
+.idea/
+.vscode/
+TestResults/
+publish/
+*.pubxml
+*.publishproj
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+## NuGet
+*.nupkg
+*.snupkg
+**/packages/*
+!**/packages/build/
+
+## Yedekler (GitHub'a gönderilmez)
+*.zip
+*.bak
+*.bacpac
+
+## Kullanıcıların yüklediği dosyalar
+**/wwwroot/uploads/
+**/App_Data/attachments/*
+!**/App_Data/attachments/seed-*
+
+## Gizli bilgiler (User Secrets proje dışında tutulur; yine de önlem)
+secrets.json
+appsettings.*.local.json
+.env
+
+## İşletim sistemi
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+## Editör / eklenti ayarları
+.cr/
+.github/copilot-instructions.md

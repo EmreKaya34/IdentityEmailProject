@@ -1,0 +1,241 @@
+@model MessageListViewModel
+@{
+    Layout = "_MailLayout";
+    var action = Model.Folder switch
+    {
+        Folders.Sent => "Sent",
+        Folders.Drafts => "Drafts",
+        Folders.Starred => "Starred",
+        Folders.Trash => "Trash",
+        Folders.Archive => "Archive",
+        _ => "Inbox"
+    };
+
+    // Mevcut filtreleri koruyarak yeni adres üretir
+    string Link(int? page = null, string? filter = null) => Url.Action(action, new
+    {
+        q = Model.Query,
+        category = Model.CategoryId,
+        sort = Model.Sort == "new" ? null : Model.Sort,
+        filter = (filter ?? Model.Filter) == "all" ? null : (filter ?? Model.Filter),
+        page = (page ?? 1) == 1 ? (int?)null : page
+    }) ?? "";
+
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
+    var first = Model.FilteredCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var last = Math.Min(Model.Page * Model.PageSize, Model.FilteredCount);
+    var isTrash = Model.Folder == Folders.Trash;
+    var isDrafts = Model.Folder == Folders.Drafts;
+}
+
+<section class="inbox" id="inbox">
+    <div class="panel list-panel">
+
+        <!-- Başlık + arama + filtreler -->
+        <div class="list-head">
+            <div class="list-title">
+                <div>
+                    <h1><i class="bi @Model.Icon" style="color:var(--accent);font-size:19px;margin-right:6px"></i>@Model.Title</h1>
+                    <div class="sub">@Model.FolderCount mesaj · @Model.UserEmail</div>
+                </div>
+                @if (Model.Folder == Folders.Inbox)
+                {
+                    <span class="count-pill">@Model.UnreadCount okunmamış</span>
+                }
+                else if (isTrash && Model.FolderCount > 0)
+                {
+                    <form asp-action="Bulk" method="post" data-confirm="Çöp kutusundaki tüm mesajlar kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?">
+                        <input type="hidden" name="folder" value="trash">
+                        <button type="submit" name="command" value="empty" class="btn-soft danger" style="padding:7px 14px;font-size:12.5px"><i class="bi bi-trash3"></i> Çöpü Boşalt</button>
+                    </form>
+                }
+            </div>
+
+            <form class="list-tools" method="get" asp-action="@action">
+                <div class="list-search @(string.IsNullOrEmpty(Model.Query) ? "" : "has-value")">
+                    <i class="bi bi-search"></i>
+                    <input type="text" name="q" value="@Model.Query" placeholder="Konu, içerik veya e-posta ara" autocomplete="off">
+                    @if (!string.IsNullOrEmpty(Model.Query))
+                    {
+                        <a class="clear" href="@Url.Action(action, new { category = Model.CategoryId, sort = Model.Sort == "new" ? null : Model.Sort, filter = Model.Filter == "all" ? null : Model.Filter })" aria-label="Aramayı temizle"><i class="bi bi-x-circle-fill"></i></a>
+                    }
+                </div>
+
+                @if (Model.Filter != "all")
+                {
+                    <input type="hidden" name="filter" value="@Model.Filter">
+                }
+
+                <select name="category" class="m-select" onchange="this.form.submit()" aria-label="Kategori">
+                    <option value="">Tüm kategoriler</option>
+                    @foreach (var c in Model.Categories)
+                    {
+                        <option value="@c.CategoryId" selected="@(Model.CategoryId == c.CategoryId)">@c.CategoryName</option>
+                    }
+                </select>
+
+                <select name="sort" class="m-select" onchange="this.form.submit()" aria-label="Sıralama">
+                    <option value="new" selected="@(Model.Sort == "new")">En yeni önce</option>
+                    <option value="old" selected="@(Model.Sort == "old")">En eski önce</option>
+                </select>
+
+                @if (!isDrafts && !isTrash)
+                {
+                    <div class="filter-chips">
+                        <a class="chip @(Model.Filter == "all" ? "active" : "")" href="@Link(filter: "all")">Tümü</a>
+                        @if (Model.Folder == Folders.Inbox)
+                        {
+                            <a class="chip @(Model.Filter == "unread" ? "active" : "")" href="@Link(filter: "unread")">Okunmamış <span class="n">@Model.UnreadCount</span></a>
+                        }
+                        @if (Model.Folder != Folders.Starred)
+                        {
+                            <a class="chip @(Model.Filter == "starred" ? "active" : "")" href="@Link(filter: "starred")"><i class="bi bi-star-fill"></i> Yıldızlı</a>
+                        }
+                        <a class="chip @(Model.Filter == "attach" ? "active" : "")" href="@Link(filter: "attach")"><i class="bi bi-paperclip"></i> Ekli</a>
+                    </div>
+                }
+                <button type="submit" hidden>Ara</button>
+            </form>
+        </div>
+
+        <!-- Toplu işlemler + liste (tek form) -->
+        <form asp-action="Bulk" method="post" id="bulkForm" style="display:contents">
+            <input type="hidden" name="folder" value="@Model.Folder">
+            <input type="hidden" name="returnUrl" value="@currentUrl">
+
+            <div class="bulk-bar">
+                <input type="checkbox" class="m-check" id="checkAll" aria-label="Tümünü seç">
+                <span class="sel-info" id="selInfo">Tümünü seç</span>
+                <span class="spacer"></span>
+
+                @if (Model.Folder == Folders.Inbox || Model.Folder == Folders.Starred)
+                {
+                    <button type="submit" name="command" value="read" class="tool-btn" data-bulk title="Okundu olarak işaretle" disabled><i class="bi bi-envelope-open"></i></button>
+                    <button type="submit" name="command" value="unread" class="tool-btn" data-bulk title="Okunmadı olarak işaretle" disabled><i class="bi bi-envelope"></i></button>
+                }
+                @if (isTrash)
+                {
+                    <button type="submit" name="command" value="restore" class="tool-btn" data-bulk title="Geri al" disabled><i class="bi bi-arrow-counterclockwise"></i></button>
+                    <button type="submit" name="command" value="delete" class="tool-btn" data-bulk title="Kalıcı olarak sil" disabled
+                            data-confirm="Seçili mesajlar kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?"><i class="bi bi-x-octagon"></i></button>
+                }
+                else
+                {
+                    if (Model.Folder == Folders.Archive)
+                    {
+                        <button type="submit" name="command" value="unarchive" class="tool-btn" data-bulk title="Arşivden çıkar" disabled><i class="bi bi-box-arrow-up"></i></button>
+                    }
+                    else if (!isDrafts)
+                    {
+                        <button type="submit" name="command" value="archive" class="tool-btn" data-bulk title="Arşivle" disabled><i class="bi bi-archive"></i></button>
+                    }
+                    <button type="submit" name="command" value="trash" class="tool-btn" data-bulk title="Çöp kutusuna taşı" disabled><i class="bi bi-trash3"></i></button>
+                }
+                <a class="tool-btn" href="@currentUrl" title="Yenile"><i class="bi bi-arrow-clockwise"></i></a>
+            </div>
+
+            <div class="msg-list" id="msgList">
+                @foreach (var r in Model.Rows)
+                {
+                    var m = r.Message;
+                    var sentSide = r.Side == MessageSide.Sender;
+
+                    <article class="msg-item @(r.Unread ? "unread" : "")" data-href="@r.Url" tabindex="0" title="Mesajı aç">
+                        <div class="lead">
+                            <input type="checkbox" class="m-check row-check" name="ids" value="@m.MessageId" aria-label="Seç">
+                            @if (!m.IsDraft && !isTrash)
+                            {
+                                <button class="star-btn @(r.Starred ? "on" : "")" type="button" data-star-id="@m.MessageId" data-folder="@Model.Folder"
+                                        data-star-url="@Url.Action("ToggleStar")" aria-label="Yıldızla">
+                                    <i class="bi @(r.Starred ? "bi-star-fill" : "bi-star")"></i>
+                                </button>
+                            }
+                        </div>
+                        <partial name="_Avatar" model="new AvatarModel(r.CounterpartName, r.CounterpartEmail, r.CounterpartImage)" />
+                        <div class="mi-sender">
+                            <span class="sender" title="@r.CounterpartEmail">
+                                @if (sentSide)
+                                {
+                                    <span class="to-label">Kime:</span>
+                                }
+                                @r.CounterpartName
+                            </span>
+                            @if (r.Unread)
+                            {
+                                <span class="unread-dot"></span>
+                            }
+                        </div>
+                        <div class="mi-main">
+                            <span class="subject @(string.IsNullOrWhiteSpace(m.Subject) ? "empty" : "")">@(string.IsNullOrWhiteSpace(m.Subject) ? "(Konu yok)" : m.Subject)</span>
+                            @if (!string.IsNullOrEmpty(r.Snippet))
+                            {
+                                <span class="snippet">@r.Snippet</span>
+                            }
+                        </div>
+                        <div class="mi-meta">
+                            @if (m.IsDraft)
+                            {
+                                <span class="tag tag-c4">Taslak</span>
+                            }
+                            else if (isTrash || Model.Folder == Folders.Starred || Model.Folder == Folders.Archive)
+                            {
+                                <span class="tag tag-muted">@(sentSide ? "Gönderilen" : "Gelen")</span>
+                            }
+                            @if (m.Category != null)
+                            {
+                                <span class="tag @MailHelper.CategoryClass(m.CategoryId)">@m.Category.CategoryName</span>
+                            }
+                            @if (r.AttachmentCount > 0)
+                            {
+                                <i class="bi bi-paperclip attach-ic" title="@r.AttachmentCount ek"></i>
+                            }
+                        </div>
+                        <span class="time" title="@MailHelper.LongTime(m.SendDate)">@MailHelper.ShortTime(m.SendDate)</span>
+                    </article>
+                }
+
+                @if (!Model.Rows.Any())
+                {
+                    <div class="empty-list">
+                        @if (Model.HasFilters)
+                        {
+                            <div class="ic"><i class="bi bi-search-heart"></i></div>
+                            <h6>Sonuç bulunamadı</h6>
+                            <div>Arama veya filtre kriterlerini değiştirmeyi deneyin. <a href="@Url.Action(action)">Filtreleri temizle</a></div>
+                        }
+                        else
+                        {
+                            <div class="ic"><i class="bi @Model.Icon"></i></div>
+                            <h6>@Model.Title boş</h6>
+                            <div>@Model.EmptyText</div>
+                        }
+                    </div>
+                }
+            </div>
+        </form>
+
+        <!-- Sayfalama -->
+        <div class="list-foot">
+            <span class="range">@first–@last / @Model.FilteredCount mesaj</span>
+            <div class="pager">
+                <a class="@(Model.Page <= 1 ? "disabled" : "")" href="@Link(Model.Page - 1)" aria-label="Önceki"><i class="bi bi-chevron-left"></i></a>
+                @for (var i = 1; i <= Model.PageCount; i++)
+                {
+                    if (i == Model.Page)
+                    {
+                        <span class="active">@i</span>
+                    }
+                    else if (i == 1 || i == Model.PageCount || Math.Abs(i - Model.Page) <= 2)
+                    {
+                        <a href="@Link(i)">@i</a>
+                    }
+                    else if (Math.Abs(i - Model.Page) == 3)
+                    {
+                        <span>…</span>
+                    }
+                }
+                <a class="@(Model.Page >= Model.PageCount ? "disabled" : "")" href="@Link(Model.Page + 1)" aria-label="Sonraki"><i class="bi bi-chevron-right"></i></a>
+            </div>
+        </div>
+    </div>
+</section>

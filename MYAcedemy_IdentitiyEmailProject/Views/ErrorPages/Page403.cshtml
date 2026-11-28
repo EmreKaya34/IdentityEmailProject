@@ -1,0 +1,11 @@
+﻿@{
+    ViewData["Title"] = "403 · Erişim Engellendi";
+    Layout = "_AuthLayout";
+}
+
+<div class="err-code">403</div>
+<h1>Bu içeriğe erişim izniniz yok</h1>
+<p class="sub">Görüntülemeye çalıştığınız mesaj veya sayfa başka bir kullanıcıya ait. Yalnızca kendi mesajlarınızı görüntüleyebilirsiniz.</p>
+
+<a class="btn-primary-x" asp-controller="Message" asp-action="Inbox"><i class="bi bi-inbox"></i><span>Gelen Kutusuna Dön</span></a>
+<a class="btn-ghost" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-grid-1x2"></i> Dashboard</a>

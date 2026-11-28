@@ -1,0 +1,49 @@
+﻿@model UserLoginViewModel
+@{
+    ViewData["Title"] = "Giriş Yap";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-ic"><i class="bi bi-box-arrow-in-right"></i></div>
+<h1>Tekrar hoş geldiniz</h1>
+<p class="sub">Mailora hesabınıza giriş yapın ve mesajlarınızı yönetin.</p>
+
+@if (!string.IsNullOrEmpty(ViewBag.Success as string))
+{
+    <div class="alert-x success"><i class="bi bi-check2-circle"></i><span>@ViewBag.Success</span></div>
+}
+
+<form class="auth-form" asp-controller="Login" asp-action="SignIn" method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert-x error"></div>
+    <input type="hidden" asp-for="ReturnUrl">
+
+    <div class="field">
+        <label asp-for="UserName">Kullanıcı Adı</label>
+        <div class="input-wrap">
+            <i class="bi bi-person lead"></i>
+            <input asp-for="UserName" class="a-input" placeholder="Kullanıcı adınız" autocomplete="username" autofocus>
+        </div>
+        <span asp-validation-for="UserName" class="field-error"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="Password">Şifre</label>
+        <div class="input-wrap">
+            <i class="bi bi-lock lead"></i>
+            <input asp-for="Password" id="loginPassword" type="password" class="a-input has-eye" placeholder="Şifreniz" autocomplete="current-password">
+            <button type="button" class="eye-btn" data-eye="loginPassword" title="Şifreyi göster"><i class="bi bi-eye"></i></button>
+        </div>
+        <span asp-validation-for="Password" class="field-error"></span>
+    </div>
+
+    <div class="row-between">
+        <label class="check"><input asp-for="RememberMe" type="checkbox" class="m-check"> Beni hatırla</label>
+        <a asp-controller="Password" asp-action="Forgot">Şifremi unuttum</a>
+    </div>
+
+    <button type="submit" class="btn-primary-x"><i class="bi bi-box-arrow-in-right"></i><span>Giriş Yap</span></button>
+</form>
+
+<div class="card-foot">
+    Hesabınız yok mu? <a asp-controller="Register" asp-action="SignUp">Hemen kayıt olun</a>
+</div>

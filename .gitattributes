@@ -1,0 +1,22 @@
+# Satır sonlarını otomatik düzenle
+* text=auto
+
+# Kaynak dosyalar
+*.cs     text diff=csharp
+*.cshtml text
+*.csproj text eol=crlf
+*.sln    text eol=crlf
+*.json   text
+*.css    text
+*.js     text
+*.sql    text
+*.md     text
+
+# İkili dosyalar
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.webp   binary
+*.pdf    binary

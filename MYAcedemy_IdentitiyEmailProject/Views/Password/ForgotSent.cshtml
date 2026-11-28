@@ -1,0 +1,16 @@
+@{
+    ViewData["Title"] = "Bağlantı Gönderildi";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-ic ok"><i class="bi bi-envelope-check"></i></div>
+<h1>E-postanızı kontrol edin</h1>
+<p class="sub">
+    <b>@MailHelper.MaskEmail(ViewBag.SentTo as string)</b> adresi sistemde kayıtlıysa şifre yenileme bağlantısı gönderildi.
+    Bağlantı <b>1 saat</b> geçerlidir ve yalnızca bir kez kullanılabilir.
+</p>
+
+<div class="alert-x info"><i class="bi bi-info-circle-fill"></i><span>E-postayı göremiyorsanız <b>Spam</b> veya <b>Gereksiz</b> klasörünü kontrol edin.</span></div>
+
+<a class="btn-primary-x" asp-controller="Login" asp-action="SignIn"><i class="bi bi-box-arrow-in-right"></i><span>Giriş Sayfasına Dön</span></a>
+<a class="btn-ghost" asp-controller="Password" asp-action="Forgot"><i class="bi bi-arrow-repeat"></i> Farklı bir adres dene</a>

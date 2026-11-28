@@ -1,0 +1,289 @@
+@model ProfilePageViewModel
+@{
+    Layout = "_MailLayout";
+    var u = Model.User;
+    var fullName = MailHelper.FullName(u);
+    var c = Model.Counts;
+
+    List<string> FormErrors(string key) => ViewData.ModelState[key]?.Errors.Select(e => e.ErrorMessage).ToList() ?? new();
+    string FieldClass(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "has-error" : "";
+    var infoErrors = FormErrors("Info");
+    var passwordErrors = FormErrors("Password");
+}
+
+<section class="profile" id="profile">
+
+    <div class="pf-head">
+        <h1>Profilim</h1>
+        <p>Kişisel bilgilerinizi, profil fotoğrafınızı ve şifrenizi yönetin.</p>
+    </div>
+
+    <!-- Profil üst kartı -->
+    <div class="pf-hero">
+        <div class="pf-cover"><span class="pf-cover-chip"><i class="bi bi-shield-check"></i> Doğrulanmış Hesap</span></div>
+        <div class="pf-main">
+            <div class="pf-avatar-wrap">
+                <partial name="_Avatar" model='new AvatarModel(fullName, u.Email, u.ImageUrl, "pf-avatar av-user")' />
+                <form asp-action="UploadPhoto" method="post" enctype="multipart/form-data" class="pf-photo-form" id="photoForm">
+                    <button type="button" class="pf-cam" data-photo="change" title="Profil fotoğrafını değiştir" aria-label="Profil fotoğrafını değiştir"><i class="bi bi-camera-fill"></i></button>
+                    <input type="file" name="photo" id="pfPhotoInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+                </form>
+            </div>
+            <div class="pf-id">
+                <div class="pf-name-row">
+                    <h2>@fullName</h2>
+                    <span class="pf-status">Aktif Hesap</span>
+                </div>
+                <div class="pf-username">@@@u.UserName</div>
+                <div class="pf-meta">
+                    <span><i class="bi bi-envelope"></i>@u.Email</span>
+                    @if (!string.IsNullOrWhiteSpace(u.Description))
+                    {
+                        <span><i class="bi bi-chat-quote"></i>@u.Description</span>
+                    }
+                </div>
+            </div>
+            <div class="pf-hero-actions">
+                <button type="button" class="btn-soft" data-photo="change"><i class="bi bi-camera"></i> Fotoğrafı Değiştir</button>
+                @if (!string.IsNullOrEmpty(u.ImageUrl))
+                {
+                    <form asp-action="RemovePhoto" method="post" data-confirm="Profil fotoğrafınız kaldırılsın mı?">
+                        <button type="submit" class="btn-soft danger"><i class="bi bi-trash3"></i> Kaldır</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Hesap istatistikleri (gerçek veriler) -->
+    <div class="pf-stats">
+        <a class="pf-stat" asp-controller="Message" asp-action="Sent">
+            <span class="ic av-lav"><i class="bi bi-send-check"></i></span>
+            <span><span class="num d-block">@c.Sent</span><span class="lbl d-block">Gönderilen Mesaj</span><span class="sub d-block">Gönderilenler klasörü</span></span>
+        </a>
+        <a class="pf-stat" asp-controller="Message" asp-action="Inbox">
+            <span class="ic av-blue"><i class="bi bi-inbox"></i></span>
+            <span><span class="num d-block">@c.Inbox</span><span class="lbl d-block">Alınan Mesaj</span><span class="sub d-block">Gelen kutusundaki mesajlar</span></span>
+        </a>
+        <a class="pf-stat" asp-controller="Message" asp-action="Inbox" asp-route-filter="unread">
+            <span class="ic av-peach"><i class="bi bi-envelope-exclamation"></i></span>
+            <span><span class="num d-block">@c.Unread</span><span class="lbl d-block">Okunmamış Mesaj</span><span class="sub d-block">Gelen kutunuzda bekliyor</span></span>
+        </a>
+        <a class="pf-stat" asp-controller="Message" asp-action="Starred">
+            <span class="ic av-sun"><i class="bi bi-star"></i></span>
+            <span><span class="num d-block">@c.Starred</span><span class="lbl d-block">Yıldızlı Mesaj</span><span class="sub d-block">Önemli olarak işaretlendi</span></span>
+        </a>
+    </div>
+
+    <div class="pf-grid">
+        <div class="pf-col">
+
+            <!-- Kişisel bilgiler -->
+            <form class="pf-card" asp-action="UpdateInfo" method="post" novalidate id="pfInfoForm">
+                <div class="pf-card-head">
+                    <div class="ic av-lav"><i class="bi bi-person-vcard"></i></div>
+                    <div><h3>Kişisel Bilgiler</h3><p>Navbar'da ve mesajlarınızda görünen bilgiler</p></div>
+                </div>
+                <div class="pf-card-body">
+                    @if (infoErrors.Any())
+                    {
+                        <div class="alert-x error"><i class="bi bi-exclamation-circle-fill"></i><div>@foreach (var e in infoErrors) { <div>@e</div> }</div></div>
+                    }
+                    <div class="pf-form-grid">
+                        <div class="pf-field @FieldClass("Info.Name")">
+                            <label asp-for="Info.Name">Ad <span class="req">*</span></label>
+                            <div class="pf-input-wrap">
+                                <i class="bi bi-person lead"></i>
+                                <input asp-for="Info.Name" class="pf-input" autocomplete="given-name" maxlength="50">
+                            </div>
+                            <span asp-validation-for="Info.Name" class="pf-error"></span>
+                        </div>
+                        <div class="pf-field @FieldClass("Info.Surname")">
+                            <label asp-for="Info.Surname">Soyad <span class="req">*</span></label>
+                            <div class="pf-input-wrap">
+                                <i class="bi bi-person lead"></i>
+                                <input asp-for="Info.Surname" class="pf-input" autocomplete="family-name" maxlength="50">
+                            </div>
+                            <span asp-validation-for="Info.Surname" class="pf-error"></span>
+                        </div>
+                        <div class="pf-field">
+                            <label for="pfUserName">Kullanıcı Adı</label>
+                            <div class="pf-input-wrap">
+                                <i class="bi bi-at lead"></i>
+                                <input id="pfUserName" class="pf-input" value="@u.UserName" readonly disabled>
+                            </div>
+                            <div class="pf-hint"><span>Kullanıcı adı değiştirilemez.</span></div>
+                        </div>
+                        <div class="pf-field">
+                            <label for="pfEmail">E-posta Adresi</label>
+                            <div class="pf-input-wrap">
+                                <i class="bi bi-envelope lead"></i>
+                                <input id="pfEmail" class="pf-input" value="@u.Email" readonly disabled>
+                            </div>
+                            <div class="pf-hint"><span>Gelen kutunuz bu adrese bağlıdır.</span></div>
+                        </div>
+                        <div class="pf-field span-2 @FieldClass("Info.Description")">
+                            <label asp-for="Info.Description">Hakkımda</label>
+                            <textarea asp-for="Info.Description" class="pf-input" rows="4" maxlength="300" placeholder="Kendinizden kısaca bahsedin…" id="pfAbout"></textarea>
+                            <div class="pf-hint"><span>En fazla 300 karakter.</span><span id="pfAboutCount">0 / 300</span></div>
+                            <span asp-validation-for="Info.Description" class="pf-error"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="pf-card-foot">
+                    <span class="pf-dirty" id="pfDirty">Tüm değişiklikler kaydedildi</span>
+                    <button type="submit" class="btn-send"><span class="lbl"><i class="bi bi-check2-circle"></i> Değişiklikleri Kaydet</span></button>
+                </div>
+            </form>
+        </div>
+
+        <div class="pf-col">
+
+            <!-- Şifre değiştirme -->
+            <form class="pf-card" asp-action="ChangePassword" method="post" novalidate id="pfPassForm">
+                <input type="text" name="username" autocomplete="username" value="@u.UserName" hidden>
+                <div class="pf-card-head">
+                    <div class="ic av-rose"><i class="bi bi-shield-lock"></i></div>
+                    <div><h3>Hesap Güvenliği</h3><p>Şifrenizi düzenli olarak değiştirin</p></div>
+                </div>
+                <div class="pf-card-body">
+                    @if (passwordErrors.Any())
+                    {
+                        <div class="alert-x error"><i class="bi bi-exclamation-circle-fill"></i><div>@foreach (var e in passwordErrors) { <div>@e</div> }</div></div>
+                    }
+                    <div class="pf-stack">
+                        <div class="pf-field @FieldClass("Password.CurrentPassword")">
+                            <label asp-for="Password.CurrentPassword">Mevcut Şifre <span class="req">*</span></label>
+                            <div class="pf-input-wrap">
+                                <i class="bi bi-lock lead"></i>
+                                <input asp-for="Password.CurrentPassword" id="pfCurrent" type="password" class="pf-input has-eye" autocomplete="current-password">
+                                <button type="button" class="tool-btn pf-eye" data-eye="pfCurrent" title="Şifreyi göster"><i class="bi bi-eye"></i></button>
+                            </div>
+                            <span asp-validation-for="Password.CurrentPassword" class="pf-error"></span>
+                        </div>
+                        <div class="pf-field @FieldClass("Password.NewPassword")">
+                            <label asp-for="Password.NewPassword">Yeni Şifre <span class="req">*</span></label>
+                            <div class="pf-input-wrap">
+                                <i class="bi bi-lock lead"></i>
+                                <input asp-for="Password.NewPassword" id="pfNew" type="password" class="pf-input has-eye" autocomplete="new-password">
+                                <button type="button" class="tool-btn pf-eye" data-eye="pfNew" title="Şifreyi göster"><i class="bi bi-eye"></i></button>
+                            </div>
+                            <div class="pf-strength" id="pfStrength" data-level="0"><span></span><span></span><span></span><span></span></div>
+                            <div class="pf-strength-label"><span>Şifre gücü</span><b id="pfStrengthText">—</b></div>
+                            <span asp-validation-for="Password.NewPassword" class="pf-error"></span>
+                        </div>
+                        <div class="pf-field @FieldClass("Password.ConfirmPassword")">
+                            <label asp-for="Password.ConfirmPassword">Yeni Şifre Tekrar <span class="req">*</span></label>
+                            <div class="pf-input-wrap">
+                                <i class="bi bi-lock lead"></i>
+                                <input asp-for="Password.ConfirmPassword" id="pfConfirm" type="password" class="pf-input has-eye" autocomplete="new-password">
+                                <button type="button" class="tool-btn pf-eye" data-eye="pfConfirm" title="Şifreyi göster"><i class="bi bi-eye"></i></button>
+                            </div>
+                            <span asp-validation-for="Password.ConfirmPassword" class="pf-error"></span>
+                        </div>
+                    </div>
+                    <ul class="pf-rules" id="pfRules">
+                        <li data-rule="len"><i class="bi bi-circle"></i>En az 6 karakter</li>
+                        <li data-rule="upper"><i class="bi bi-circle"></i>En az bir büyük harf</li>
+                        <li data-rule="lower"><i class="bi bi-circle"></i>En az bir küçük harf</li>
+                        <li data-rule="digit"><i class="bi bi-circle"></i>En az bir rakam</li>
+                        <li data-rule="special"><i class="bi bi-circle"></i>En az bir özel karakter</li>
+                        <li data-rule="match"><i class="bi bi-circle"></i>Şifreler eşleşiyor</li>
+                    </ul>
+                    <div class="pf-note"><i class="bi bi-info-circle-fill"></i><span>Şifre değiştirme işlemi ASP.NET Core Identity ile sunucuda yapılır; şifreniz hiçbir zaman düz metin olarak saklanmaz.</span></div>
+                </div>
+                <div class="pf-card-foot">
+                    <a class="pf-lastpw" asp-controller="Password" asp-action="Forgot"><i class="bi bi-question-circle"></i> Mevcut şifrenizi mi unuttunuz?</a>
+                    <button type="submit" class="btn-send"><span class="lbl"><i class="bi bi-shield-check"></i> Şifremi Güncelle</span></button>
+                </div>
+            </form>
+
+            <!-- Hesap durumu (Identity alanları) -->
+            <div class="pf-card">
+                <div class="pf-card-head">
+                    <div class="ic av-blue"><i class="bi bi-person-check"></i></div>
+                    <div><h3>Hesap Durumu</h3><p>Doğrulama ve güvenlik özeti</p></div>
+                </div>
+                <div class="pf-card-body">
+                    <ul class="pf-list">
+                        <li><span class="k"><i class="bi bi-at"></i> Kullanıcı adı</span><span class="v">@u.UserName</span></li>
+                        <li><span class="k"><i class="bi bi-envelope-check"></i> E-posta doğrulama</span><span class="v"><span class="pf-badge ok"><i class="bi bi-check2"></i> Doğrulandı</span></span></li>
+                        <li><span class="k"><i class="bi bi-file-earmark-text"></i> Taslaklar</span><span class="v">@c.Drafts</span></li>
+                        <li><span class="k"><i class="bi bi-trash3"></i> Çöp kutusu</span><span class="v">@c.Trash</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (() => {
+            const { $, $$ } = window.Mailora;
+
+            /* Fotoğraf seçilince formu otomatik gönder */
+            const input = $('#pfPhotoInput');
+            $$('[data-photo="change"]').forEach(b => b.addEventListener('click', () => input.click()));
+            input.addEventListener('change', () => {
+                const f = input.files[0];
+                if (!f) return;
+                if (f.size > 2 * 1024 * 1024) { Mailora.showToast('Fotoğraf en fazla 2 MB olabilir.', 'bi-exclamation-circle'); input.value = ''; return; }
+                Mailora.showToast('Fotoğraf yükleniyor…', 'bi-cloud-arrow-up');
+                $('#photoForm').submit();
+            });
+
+            /* Kişisel bilgiler: değişiklik göstergesi ve karakter sayacı */
+            const infoForm = $('#pfInfoForm');
+            const initial = new FormData(infoForm);
+            const about = $('#pfAbout');
+            const updateDirty = () => {
+                const now = new FormData(infoForm);
+                const dirty = ['Info.Name', 'Info.Surname', 'Info.Description'].some(k => (now.get(k) || '') !== (initial.get(k) || ''));
+                const el = $('#pfDirty');
+                el.classList.toggle('is-dirty', dirty);
+                el.textContent = dirty ? 'Kaydedilmemiş değişiklikler var' : 'Tüm değişiklikler kaydedildi';
+                $('#pfAboutCount').textContent = `${about.value.length} / 300`;
+            };
+            infoForm.addEventListener('input', updateDirty);
+            updateDirty();
+
+            /* Şifre göster / gizle */
+            $$('[data-eye]').forEach(b => b.addEventListener('click', () => {
+                const el = $('#' + b.dataset.eye), show = el.type === 'password';
+                el.type = show ? 'text' : 'password';
+                $('i', b).className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+            }));
+
+            /* Şifre gücü & kurallar (Identity varsayılan kurallarıyla aynı) */
+            const rules = {
+                len: v => v.length >= 6, upper: v => /[A-ZÇĞİÖŞÜ]/.test(v), lower: v => /[a-zçğıöşü]/.test(v),
+                digit: v => /\d/.test(v), special: v => /[^A-Za-z0-9ÇĞİÖŞÜçğıöşü\s]/.test(v)
+            };
+            const levels = [['—', 'var(--muted)'], ['Zayıf', '#C2476B'], ['Orta', '#C8774A'], ['İyi', 'var(--accent-dark)'], ['Güçlü', '#3E9A77']];
+            function updatePw() {
+                const v = $('#pfNew').value, c = $('#pfConfirm').value;
+                Object.entries(rules).forEach(([k, fn]) => setRule(k, fn(v)));
+                setRule('match', !!v && v === c);
+                const passed = Object.values(rules).filter(fn => fn(v)).length;
+                const level = !v ? 0 : passed <= 2 ? 1 : passed === 3 ? 2 : passed === 4 ? 3 : 4;
+                $('#pfStrength').dataset.level = level;
+                $('#pfStrengthText').textContent = levels[level][0];
+                $('#pfStrengthText').style.color = levels[level][1];
+            }
+            function setRule(k, ok) {
+                const li = $(`#pfRules [data-rule="${k}"]`);
+                li.classList.toggle('ok', ok);
+                $('i', li).className = ok ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+            }
+            $('#pfNew').addEventListener('input', updatePw);
+            $('#pfConfirm').addEventListener('input', updatePw);
+            updatePw();
+
+            @if (Model.ActiveForm == "password")
+            {
+                <text>$('#pfPassForm').scrollIntoView({ behavior: 'smooth', block: 'center' });</text>
+            }
+        })();
+    </script>
+}

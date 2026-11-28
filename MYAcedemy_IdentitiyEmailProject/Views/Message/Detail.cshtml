@@ -1,0 +1,225 @@
+@model MessageDetailViewModel
+@{
+    Layout = "_MailLayout";
+    var m = Model.Message;
+    var isReceiver = Model.Side == MessageSide.Receiver;
+    var inTrash = Model.Status == MessageStatus.Trash;
+    var archived = Model.Status == MessageStatus.Archived;
+    var subject = string.IsNullOrWhiteSpace(m.Subject) ? "(Konu yok)" : m.Subject;
+    var body = ContentSanitizer.Sanitize(m.MessageDetail);
+    var isHtml = body.Contains('<');
+    var sideFolder = isReceiver ? "inbox" : "sent";
+    var stateFolder = inTrash ? "trash" : archived ? "archive" : sideFolder;
+
+    string People(List<RecipientView> list) => string.Join(", ", list.Select(r => r.IsRegistered && r.Name != r.Email ? $"{r.Name} <{r.Email}>" : r.Email));
+}
+
+<section class="msg-page" id="msgPage">
+
+    <!-- Üst çubuk: geri dön + mesaj işlemleri -->
+    <div class="mp-top">
+        <a class="btn-soft mp-back" href="@Model.BackUrl" title="@Model.BackTitle sayfasına dön"><i class="bi bi-arrow-left"></i><span>@Model.BackTitle</span></a>
+        <div class="mp-toolbar" role="toolbar" aria-label="Mesaj işlemleri">
+            @if (!inTrash)
+            {
+                <a class="tool-btn" asp-action="Compose" asp-route-replyTo="@m.MessageId" title="Yanıtla"><i class="bi bi-reply"></i></a>
+                @if (Model.CanReplyAll)
+                {
+                    <a class="tool-btn" asp-action="Compose" asp-route-replyTo="@m.MessageId" asp-route-replyAll="true" title="Tümünü yanıtla"><i class="bi bi-reply-all"></i></a>
+                }
+                <a class="tool-btn" asp-action="Compose" asp-route-forwardId="@m.MessageId" title="İlet"><i class="bi bi-forward"></i></a>
+                <span class="tb-divider"></span>
+                @if (isReceiver)
+                {
+                    <form asp-action="Bulk" method="post">
+                        <input type="hidden" name="ids" value="@m.MessageId">
+                        <input type="hidden" name="folder" value="@stateFolder">
+                        <button type="submit" name="command" value="unread" class="tool-btn" title="Okunmadı olarak işaretle"><i class="bi bi-envelope"></i></button>
+                    </form>
+                }
+                <form asp-action="Bulk" method="post">
+                    <input type="hidden" name="ids" value="@m.MessageId">
+                    <input type="hidden" name="folder" value="@stateFolder">
+                    @if (archived)
+                    {
+                        <button type="submit" name="command" value="unarchive" class="tool-btn" title="Arşivden çıkar"><i class="bi bi-box-arrow-up"></i></button>
+                    }
+                    else
+                    {
+                        <button type="submit" name="command" value="archive" class="tool-btn" title="Arşivle"><i class="bi bi-archive"></i></button>
+                    }
+                    <button type="submit" name="command" value="trash" class="tool-btn" title="Çöp kutusuna taşı"><i class="bi bi-trash3"></i></button>
+                </form>
+            }
+            else
+            {
+                <form asp-action="Bulk" method="post">
+                    <input type="hidden" name="ids" value="@m.MessageId">
+                    <input type="hidden" name="folder" value="trash">
+                    <button type="submit" name="command" value="restore" class="tool-btn" title="Geri al"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    <button type="submit" name="command" value="delete" class="tool-btn" title="Kalıcı olarak sil"
+                            data-confirm="Bu mesaj kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?"><i class="bi bi-x-octagon"></i></button>
+                </form>
+            }
+            <button type="button" class="tool-btn hide-xs" title="Yazdır" onclick="window.print()"><i class="bi bi-printer"></i></button>
+        </div>
+    </div>
+
+    <div class="mp-grid">
+        <!-- Mesaj içeriği -->
+        <article class="mp-card">
+            @if (inTrash)
+            {
+                <div class="state-note"><i class="bi bi-trash3"></i> Bu mesaj çöp kutusunda. Geri alabilir veya kalıcı olarak silebilirsiniz.</div>
+            }
+            else if (archived)
+            {
+                <div class="state-note" style="background:var(--blue);color:#3F6EAD"><i class="bi bi-archive"></i> Bu mesaj arşivde. Arşivden çıkararak @(isReceiver ? "gelen kutusuna" : "gönderilenlere") geri taşıyabilirsiniz.</div>
+            }
+
+            <div class="pv-subject-row">
+                <h1 class="pv-subject">@subject</h1>
+                @if (!inTrash)
+                {
+                    <button class="star-btn @(Model.Starred ? "on" : "")" type="button" data-star-id="@m.MessageId" data-folder="@Model.Folder"
+                            data-star-url="@Url.Action("ToggleStar")" title="Yıldızla"><i class="bi @(Model.Starred ? "bi-star-fill" : "bi-star")"></i></button>
+                }
+            </div>
+            <div class="mb-3 d-flex gap-2 flex-wrap">
+                @if (m.Category != null)
+                {
+                    <span class="tag @MailHelper.CategoryClass(m.CategoryId)"><i class="bi bi-tag"></i> @m.Category.CategoryName</span>
+                }
+                <span class="tag tag-muted"><i class="bi @(isReceiver ? "bi-inbox" : "bi-send")"></i> @(isReceiver ? "Gelen" : "Gönderilen")</span>
+                @if (isReceiver && m.RecipientType != RecipientType.To)
+                {
+                    <span class="tag tag-c5">Size @(m.RecipientType == RecipientType.Cc ? "bilgi (CC)" : "gizli (BCC)") olarak gönderildi</span>
+                }
+            </div>
+
+            <div class="pv-sender">
+                <partial name="_Avatar" model='new AvatarModel(Model.SenderName, m.SenderEmail, Model.SenderImage, "lg")' />
+                <div class="who">
+                    <div class="nm">@Model.SenderName <span class="em">&lt;@m.SenderEmail&gt;</span></div>
+                    <div class="to"><b>Kime:</b> @People(Model.To)</div>
+                    @if (Model.Cc.Any())
+                    {
+                        <div class="to"><b>Bilgi (CC):</b> @People(Model.Cc)</div>
+                    }
+                    @if (Model.Bcc.Any())
+                    {
+                        <div class="to"><b>Gizli (BCC):</b> @People(Model.Bcc)</div>
+                    }
+                </div>
+                <div class="dt"><b>@m.SendDate.ToString("d MMMM yyyy", MailHelper.Tr)</b>@m.SendDate.ToString("dddd HH:mm", MailHelper.Tr)</div>
+            </div>
+
+            <div class="pv-body">
+                @if (isHtml)
+                {
+                    @Html.Raw(body)
+                }
+                else
+                {
+                    <p class="plain">@m.MessageDetail</p>
+                }
+            </div>
+
+            @if (m.Attachments.Any())
+            {
+                <div class="attachments">
+                    <h6><i class="bi bi-paperclip"></i> @m.Attachments.Count ek dosya · @AttachmentService.FormatSize(m.Attachments.Sum(a => a.Size))</h6>
+                    <div class="att-grid">
+                        @foreach (var a in m.Attachments)
+                        {
+                            var (icon, color) = AttachmentService.IconOf(a.FileName);
+                            <a class="att" asp-action="Attachment" asp-route-id="@a.MessageAttachmentId" title="@a.FileName dosyasını indir">
+                                <div class="fi @color"><i class="bi @icon"></i></div>
+                                <div style="min-width:0"><div class="fn">@a.FileName</div><div class="fs">@AttachmentService.FormatSize(a.Size)</div></div>
+                                <i class="bi bi-download ms-auto" style="color:var(--muted)"></i>
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (!inTrash)
+            {
+                <div class="pv-actions">
+                    <a class="btn-soft primary" asp-action="Compose" asp-route-replyTo="@m.MessageId"><i class="bi bi-reply-fill"></i> Yanıtla</a>
+                    @if (Model.CanReplyAll)
+                    {
+                        <a class="btn-soft" asp-action="Compose" asp-route-replyTo="@m.MessageId" asp-route-replyAll="true"><i class="bi bi-reply-all-fill"></i> Tümünü Yanıtla</a>
+                    }
+                    <a class="btn-soft" asp-action="Compose" asp-route-forwardId="@m.MessageId"><i class="bi bi-forward-fill"></i> İlet</a>
+                    <button type="button" class="btn-soft" data-star-id="@m.MessageId" data-folder="@Model.Folder" data-star-url="@Url.Action("ToggleStar")">
+                        <i class="bi @(Model.Starred ? "bi-star-fill" : "bi-star")" style="color:#F2B84B"></i> <span class="star-label">@(Model.Starred ? "Yıldızı Kaldır" : "Yıldızla")</span>
+                    </button>
+                    <form asp-action="Bulk" method="post">
+                        <input type="hidden" name="ids" value="@m.MessageId">
+                        <input type="hidden" name="folder" value="@stateFolder">
+                        @if (archived)
+                        {
+                            <button type="submit" name="command" value="unarchive" class="btn-soft"><i class="bi bi-box-arrow-up"></i> Arşivden Çıkar</button>
+                        }
+                        else
+                        {
+                            <button type="submit" name="command" value="archive" class="btn-soft"><i class="bi bi-archive"></i> Arşivle</button>
+                        }
+                    </form>
+                    <form asp-action="Bulk" method="post">
+                        <input type="hidden" name="ids" value="@m.MessageId">
+                        <input type="hidden" name="folder" value="@stateFolder">
+                        <button type="submit" name="command" value="trash" class="btn-soft danger"><i class="bi bi-trash3"></i> Sil</button>
+                    </form>
+                </div>
+            }
+        </article>
+
+        <!-- Yan bilgi -->
+        <aside class="mp-side">
+            <div class="mp-side-card">
+                <h6>@(isReceiver ? "Gönderen" : "Alıcı")</h6>
+                <div class="mp-contact">
+                    <partial name="_Avatar" model='new AvatarModel(Model.OtherName, Model.OtherEmail, Model.OtherImage, "lg")' />
+                    <div style="min-width:0">
+                        <div class="nm">@Model.OtherName</div>
+                        <div class="em">@Model.OtherEmail</div>
+                    </div>
+                </div>
+                <div class="mp-contact-actions">
+                    <a class="btn-soft" asp-action="Compose" asp-route-to="@Model.OtherEmail"><i class="bi bi-send"></i> Mesaj Gönder</a>
+                    <button type="button" class="btn-soft" id="copyEmail" data-email="@Model.OtherEmail"><i class="bi bi-copy"></i> Kopyala</button>
+                </div>
+                <ul class="mp-facts">
+                    <li><span class="k"><i class="bi bi-tag"></i> Kategori</span><span class="v">@(m.Category?.CategoryName ?? "—")</span></li>
+                    @if (isReceiver)
+                    {
+                        <li><span class="k"><i class="bi bi-envelope-open"></i> Durum</span><span class="v">Okundu</span></li>
+                    }
+                    else
+                    {
+                        var total = Model.To.Count + Model.Cc.Count + Model.Bcc.Count;
+                        var external = Model.To.Concat(Model.Cc).Concat(Model.Bcc).Count(r => !r.IsRegistered);
+                        <li><span class="k"><i class="bi bi-people"></i> Alıcı</span><span class="v">@total kişi</span></li>
+                        <li><span class="k"><i class="bi bi-envelope-check"></i> Teslim</span><span class="v">@(external == 0 ? "Mailora gelen kutusu" : external == total ? "E-posta (SMTP)" : "Mailora + E-posta")</span></li>
+                    }
+                    <li><span class="k"><i class="bi bi-paperclip"></i> Ekler</span><span class="v">@(m.Attachments.Any() ? $"{m.Attachments.Count} dosya" : "Yok")</span></li>
+                    <li><span class="k"><i class="bi bi-star"></i> Yıldız</span><span class="v">@(Model.Starred ? "Yıldızlı" : "Normal")</span></li>
+                    <li><span class="k"><i class="bi bi-clock"></i> Tarih</span><span class="v">@MailHelper.LongTime(m.SendDate)</span></li>
+                </ul>
+            </div>
+        </aside>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        document.getElementById('copyEmail')?.addEventListener('click', e => {
+            const email = e.currentTarget.dataset.email;
+            const done = () => Mailora.showToast(`${email} kopyalandı.`, 'bi-clipboard-check');
+            if (navigator.clipboard) navigator.clipboard.writeText(email).then(done, () => Mailora.showToast(email, 'bi-envelope'));
+            else Mailora.showToast(email, 'bi-envelope');
+        });
+    </script>
+}
